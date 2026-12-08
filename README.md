@@ -29,7 +29,7 @@ npm start
 
 Electron 客户端位于 `client/`，HTTPS 和证书校验在 `connection.cjs`，配对持久化在 `main.cjs`。服务端的收信、发送回执和去重在 `server/dm.cjs`，Codex Slack 发送调用在 `server/dot-send.cjs`。
 
-第三方代码的作者和许可保留在 `notices/` 和 `client/upstream/`。其中白龙媒体说明记录原安装包来源；当前公开版提供独立绘制的占位图，个人 A 形象可从本机导入。此项目与 OpenAI 和 Slack 无官方隶属关系。
+各组件的作者、文件范围和许可见[第三方声明](NOTICE.md)。其中白龙媒体说明记录原安装包来源；当前公开版提供独立绘制的占位图，个人 A 形象可从本机导入。此项目与 OpenAI 和 Slack 无官方隶属关系。
 
 ### A 形象来源
 

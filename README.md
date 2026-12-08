@@ -30,3 +30,9 @@ npm start
 Electron 客户端位于 `client/`，HTTPS 和证书校验在 `connection.cjs`，配对持久化在 `main.cjs`。服务端的收信、发送回执和去重在 `server/dm.cjs`，Codex Slack 发送调用在 `server/dot-send.cjs`。
 
 第三方代码的作者和许可保留在 `notices/` 和 `client/upstream/`。其中白龙媒体说明记录原安装包来源；当前公开版提供独立绘制的占位图，个人 A 形象可从本机导入。此项目与 OpenAI 和 Slack 无官方隶属关系。
+
+### A 形象来源
+
+白龙娘角色和原始动画来自 [jingh12312-rgb/bailong-desktop-pet](https://github.com/jingh12312-rgb/bailong-desktop-pet)。本机 A 形象的待机和互动动作取自 Wunsch2048 版轻量素材包中的 `quality-v1/idle.webp` 和 `quality-v2/01.webp`，经转码用于桌宠；静态立绘取自待机动画首帧。[对应版本的素材清单](https://github.com/Wunsch2048/codex-bailong-desktop-pet/blob/f73d07473c4dfe6b33454ff4a3e6a8bb8728f205/app/material_catalog.json)
+
+原作者为美术素材单列了使用说明。Wunsch2048 获得的公开再分发授权限于其发布，第三方项目公开打包这些动画及其转码版本需要另行取得许可。[原作者素材说明](https://github.com/jingh12312-rgb/bailong-desktop-pet/blob/main/ASSETS.md) · [Wunsch2048 授权说明](https://github.com/Wunsch2048/codex-bailong-desktop-pet/blob/f73d07473c4dfe6b33454ff4a3e6a8bb8728f205/NOTICE.md)

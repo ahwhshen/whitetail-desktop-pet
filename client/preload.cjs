@@ -9,6 +9,7 @@ const api = {
   messages:(after,limit) => invoke("messages", after, limit),
   replyStatus:id => invoke("replyStatus",id),
   reply:payload => invoke("reply", payload),
+  threadMenu:target => invoke("threadMenu",target),
   menu:() => invoke("menu"), minimize:() => invoke("hide"), exit:() => invoke("exit"),
   dragStart:() => ipcRenderer.send("pet:drag", "start"),
   dragMove:() => ipcRenderer.send("pet:drag", "move"),

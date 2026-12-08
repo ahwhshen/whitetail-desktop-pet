@@ -222,6 +222,26 @@ function threads() {
   }
   return [...byKey.values()].sort((a,b) => Date.parse(b.last.timestamp)-Date.parse(a.last.timestamp));
 }
+function showThreadMenu(event,key) {
+  if (!key || key === NEW_THREAD || !api || !pairId) return;
+  event.preventDefault();
+  const outgoing = data.outgoing.find(row => row.threadId === key);
+  void api.threadMenu({key,pairId,requestId:outgoing?.requestId});
+}
+function deleteLocalThread(target) {
+  if (!target || target.pairId !== pairId) return;
+  const sent = target.requestId && data.outgoing.find(row => row.requestId === target.requestId);
+  const keys = new Set([target.key, sent?.threadId].filter(Boolean));
+  data.rows = data.rows.filter(row => !keys.has(threadKey(row)));
+  data.outgoing = data.outgoing.filter(row => !keys.has(row.threadId));
+  for (const key of keys) delete data.drafts[key];
+  if (keys.has(selectedThread)) {
+    selectedThread = '';
+    el('draft').value = '';
+  }
+  save();
+  redraw();
+}
 function drawMessages() {
   el('compose-new').disabled = !pairId || !api;
   el('inbox').hidden = !!selectedThread;
@@ -238,6 +258,7 @@ function drawMessages() {
     meta.append(node('strong','',thread.last.incoming ? (thread.last.sender || 'Dot') : '我'),node('time','',when(thread.last.timestamp)));
     b.append(meta,node('span','thread-text',thread.last.text));
     b.addEventListener('click',() => openThread(thread.key));
+    b.addEventListener('contextmenu',event => showThreadMenu(event,thread.key));
     list.append(b);
   }
   if (!list.children.length) list.append(node('p','empty',!pairId ? '配对后可接收 Dot 私信。' : !data.initialized ? '正在读取已有来信…' : '还没有收到 Dot 私信。'));
@@ -389,7 +410,7 @@ async function retry(requestId, automatic = false) {
   if(!automatic) drawThread();
   try {
     const result = await api.replyStatus(requestId);
-    if (generation !== current) return;
+    if (generation !== current || !data.outgoing.includes(row)) return;
     if (!result || result.state === 'missing') {
       // Replay only a fresh, explicitly requested send with its original id.
       if (!automatic || (row.autoCheck && !row.replayed && Date.now()-Date.parse(row.timestamp)<120000)) {
@@ -481,6 +502,7 @@ async function start() {
     const state = await api.pairing();
     switchPair(state?.paired ? String(state.pairId || '') : '');
     api.onCommand?.(command => {
+      if (command?.type === 'deleteThread') { deleteLocalThread(command.target); return; }
       if (command === 'pair') { openTab('connection'); void pair(); }
       if (command === 'quota' || command === 'messages') openTab(command);
       if (command === 'show') { drawBadge(); void poll(); }
@@ -507,6 +529,7 @@ el('pair').addEventListener('click',() => void pair());
 el('hide-app').addEventListener('click',() => api?.minimize());
 el('quit-app').addEventListener('click',() => api?.exit());
 el('compose-new').addEventListener('click',() => { openThread(NEW_THREAD); el('draft').focus(); });
+el('timeline').addEventListener('contextmenu',event => showThreadMenu(event,selectedThread));
 el('back').addEventListener('click',() => openTab('messages'));
 el('notice').addEventListener('click',() => {
   const row = data.rows.filter(r => visibleDot(r) && !r.read).at(-1);

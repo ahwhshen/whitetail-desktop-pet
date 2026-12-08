@@ -121,6 +121,12 @@ function registerIPC() {
       throw new Error("请检查消息内容，回复最多 3000 字。");
     return request(pair,"/v1/replies",{requestId:value.requestId,messageId:value.messageId,text:value.text},25000);
   });
+  handle("threadMenu", target => {
+    if (!target || typeof target.key !== "string" || typeof target.pairId !== "string") return;
+    Menu.buildFromTemplate([{label:"删除该对话",click:() => {
+      win.webContents.send("pet:command",{type:"deleteThread",target});
+    }}]).popup({window:win});
+  });
   handle("menu",() => {buildMenu().popup({window:win});});
   handle("hide",() => win.hide());
   handle("exit",() => {quitting = true; app.quit();});

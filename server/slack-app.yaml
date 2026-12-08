@@ -1,0 +1,14 @@
+display_information:
+  name: WhiteTail Pet
+  description: Personal Dot direct messages for the paired WhiteTail desktop pet
+oauth_config:
+  scopes:
+    user:
+      - users:read
+      - im:read
+      - im:history
+      - chat:write
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

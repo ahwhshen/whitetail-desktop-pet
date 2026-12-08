@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>ChatGPT</title>
+  <link rel="stylesheet" href="./upstream/tokens.css">
+  <link rel="stylesheet" href="./upstream/pet-bubble.css">
+  <link rel="stylesheet" href="./pet.css">
+  <script defer src="./upstream-quota.js"></script>
+  <script defer src="./pet.js"></script>
+</head>
+<body class="pet-view">
+<main class="pet-canvas dragon-theme">
+  <section id="panel" class="pet-bubble" aria-label="ChatGPT面板" data-pet-hit hidden>
+    <header class="bubble-top">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1>ChatGPT</h1>
+      <button id="collapse" class="icon" title="收起（Esc）" aria-label="收起">×</button>
+    </header>
+    <nav aria-label="面板">
+      <button data-tab="quota" aria-pressed="true">额度</button>
+      <button data-tab="messages" aria-pressed="false">Dot 来信<span id="unread" hidden></span></button>
+      <button data-tab="connection" aria-pressed="false">连接</button>
+    </nav>
+
+    <section id="quota-page" class="page scroll" tabindex="0">
+      <div class="section-head">
+        <h2>Work / Codex</h2>
+        <button id="refresh" class="link-button">刷新</button>
+      </div>
+      <div id="quota-windows"></div>
+      <p id="quota-note" class="status" role="status"></p>
+    </section>
+
+    <section id="messages-page" class="page" hidden>
+      <div id="inbox" class="scroll" tabindex="0"><div class="section-head"><h2>Dot 私聊</h2><button id="compose-new" class="link-button" type="button">给 Dot 发消息</button></div><div id="threads"></div></div>
+      <div id="conversation" hidden>
+        <div class="section-head convo-head">
+          <button id="back" class="link-button">‹ 所有来信</button>
+          <span id="thread-date"></span>
+        </div>
+        <div id="timeline" class="scroll" tabindex="0" aria-label="当前对话"></div>
+        <form id="composer">
+          <textarea id="draft" maxlength="6000" rows="2" placeholder="输入消息" aria-label="回复发件人"></textarea>
+          <button id="send" class="primary" type="submit" title="Enter 发送，Shift+Enter 换行">发送</button>
+        </form>
+        <p id="reply-note" class="status" role="status"></p>
+      </div>
+      <p id="inbox-note" class="status" role="status"></p>
+    </section>
+
+    <section id="connection-page" class="page scroll" tabindex="0" hidden>
+      <h2>服务器连接</h2>
+      <p id="pair-status" class="pair-status"></p>
+      <p id="pair-hint" class="muted"></p>
+      <button id="pair" class="primary" type="button">导入配对文件</button>
+      <p id="connect-error" class="status" role="status"></p>
+      <div class="settings-actions">
+        <button id="hide-app" class="link-button">隐藏到托盘</button>
+        <button id="quit-app" class="link-button">退出桌宠</button>
+      </div>
+    </section>
+  </section>
+
+  <aside id="notice-area" hidden>
+    <button id="notice" data-pet-hit aria-live="polite"><strong id="notice-title"></strong><span id="notice-text"></span></button>
+  </aside>
+  <button id="character" data-pet-hit aria-label="查看额度" title="点击看额度，拖动移动，右键打开菜单">
+    <img id="portrait" src="./assets/dragon.png" alt="ChatGPT" draggable="false">
+    <video id="motion" muted playsinline disablepictureinpicture hidden></video>
+  </button>
+</main>
+</body>
+</html>

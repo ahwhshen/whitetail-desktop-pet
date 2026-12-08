@@ -1,0 +1,15 @@
+node_modules/
+.env*
+!.env.example
+client-pairing*.json
+pairing*.bin
+server.json*
+*.key
+*.crt
+*.pem
+*.pfx
+*.dpapi
+*.sqlite*
+http-proxy.txt
+*.log
+client/assets/*.webm

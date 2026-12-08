@@ -1,0 +1,10 @@
+{
+  "name": "white-tail-dot-companion",
+  "version": "0.1.0",
+  "description": "ChatGPT桌宠，连接个人 Dot 与额度服务器",
+  "productName": "ChatGPT",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {"start": "electron ."},
+  "devDependencies": {"electron": "44.5.1"}
+}

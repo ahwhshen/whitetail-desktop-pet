@@ -2,7 +2,7 @@
 
 WhiteTail 是一个 Windows 桌面小龙。点它可以看订阅额度的剩余比例和北京时间重置时间。Dot 的 Slack 私聊会显示在气泡里，按 Enter 发一条新的私聊消息，Shift+Enter 换行。服务器按请求 ID 记录投递结果，客户端自动核对回执。
 
-## 笔记本
+## Windows桌面端
 
 在 Windows x64 上安装 Node.js 和 npm，进入 `client` 后运行：
 

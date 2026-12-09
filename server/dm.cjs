@@ -7,11 +7,18 @@ const token=process.env.WHITETAIL_SLACK_TOKEN; delete process.env.WHITETAIL_SLAC
 const db=new DatabaseSync(path.join(dir,'dm.sqlite'));
 db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS incoming(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE,channel TEXT,root TEXT,body TEXT); CREATE TABLE IF NOT EXISTS receipt(id TEXT PRIMARY KEY,body TEXT); CREATE TABLE IF NOT EXISTS cursor(k TEXT PRIMARY KEY,v TEXT);');
 const iso=ts=>new Date(Number(ts)*1000).toISOString(),offset=1e10;
-let state='checking',detail='',backoff=0;
+let state='checking',detail='';
 async function slack(method,args={}) {
- const r=await fetch('https://slack.com/api/'+method,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(args),signal:AbortSignal.timeout(12000)});
- if(r.status===429){backoff=Date.now()+1000*Number(r.headers.get('retry-after')||60);throw Error('ratelimited')}
- const v=await r.json();if(!v.ok)throw Error(v.error||'Slack error');return v;
+ for (;;) {
+   const r=await fetch('https://slack.com/api/'+method,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(args),signal:AbortSignal.timeout(12000)});
+   if (r.status !== 429) {
+     const v=await r.json();if(!v.ok)throw Error(v.error||'Slack error');return v;
+   }
+   state='error'; detail='ratelimited';
+   const seconds=Number(r.headers.get('retry-after'));
+   // Resume this page. Restarting from page one can exhaust the same quota forever.
+   await new Promise(resolve => setTimeout(resolve,1000*(seconds > 0 ? seconds : 60)));
+ }
 }
 const names=new Map();
 db.exec('CREATE TABLE IF NOT EXISTS ownmsg(id TEXT PRIMARY KEY,channel TEXT,root TEXT)');
@@ -24,27 +31,70 @@ async function record(ch,m,old){
  const row={id,threadId:'dm:'+ch+':'+root,text:m.text,sender:names.get(m.user),timestamp:iso(m.ts),historical:old};
  db.prepare('INSERT OR IGNORE INTO incoming(id,channel,root,body) VALUES(?,?,?,?)').run(id,ch,root,JSON.stringify(row));
 }
-async function pages(method,args,field,fn) {
- let cursor='';do{const v=await slack(method,{...args,limit:100,...(cursor?{cursor}:{})});await fn(v[field]);cursor=v.response_metadata?.next_cursor||''}while(cursor)
+const day = 86400, overlap = 300, archiveInterval = 300;
+async function pages(method, args, visit) {
+ const boundary = method === 'conversations.history' ? 'latest' : 'oldest';
+ let cursor = '';
+ const cursors = new Set();
+ for (;;) {
+   const page = await slack(method, {...args, limit:100, ...(cursor ? {cursor} : {})});
+   const rows = page.messages;
+   await visit(rows);
+   cursor = page.response_metadata?.next_cursor || '';
+   if (cursor) {
+     if (cursors.has(cursor)) throw Error('Slack pagination cursor repeated');
+     cursors.add(cursor);
+   } else {
+     if (!page.has_more) return;
+     // Time pages are newest-first for history and oldest-first for replies.
+     const edge = rows.at(-1)?.ts;
+     const previous = Number(args[boundary]);
+     if (!edge || !(boundary === 'latest' ? Number(edge) < previous : Number(edge) > previous))
+       throw Error('Slack pagination did not advance');
+     args = {...args, [boundary]:edge};
+     cursors.clear();
+   }
+ }
 }
-let verified=false;
+let verified=false, nextArchiveAt=0;
 async function poll(){
  try {
  if(!verified){const v=await slack('auth.test');if(v.team_id!==cfg.slackTeam||v.user_id!==cfg.slackOwner)throw Error('account mismatch');verified=true}
- const now=Date.now()/1000;
- for(const ch of [{id:cfg.slackChannel}]){
- const last=db.prepare('SELECT v FROM cursor WHERE k=?').get(ch.id)?.v;
- const since=Number(last||now-86400);
- await pages('conversations.history',{channel:ch.id,oldest:String(Math.min(since,now-86400)),latest:String(now)},'messages',async rows=>{
- for(const m of rows.reverse()){
- await record(ch.id,m,!last);
- if(m.reply_count&&Number(m.latest_reply||now)>=since-300)await pages('conversations.replies',{channel:ch.id,ts:m.ts,oldest:String(since-300)},'messages',async replies=>{for(const reply of replies)await record(ch.id,reply,!last)});
- }});
- db.prepare('INSERT OR REPLACE INTO cursor VALUES(?,?)').run(ch.id,String(now));
- }
+ const now = Date.now()/1000, channel = cfg.slackChannel;
+ const readCursor = db.prepare('SELECT v FROM cursor WHERE k=?');
+ const last = readCursor.get(channel)?.v;
+ const archiveKey = 'archive:'+channel;
+ const archive = readCursor.get(archiveKey)?.v;
+ const scanArchive = !archive || (now >= nextArchiveAt && now-Number(archive) >= archiveInterval);
+ const since = Number(last || now-day);
+ const rootFloor = Math.min(last ? since-overlap : since, now-day);
+ const archiveSince = Number(archive || Math.min(since,now-day));
+ const replyFloor = (scanArchive ? archiveSince : since) - (last ? overlap : 0);
+ // History filters on the parent's ts. Periodically discover even unknown old
+ // parents, recording only messages inside the applicable delivery window.
+ const history = {channel, latest:String(now)};
+ if (!scanArchive) history.oldest = String(rootFloor);
+ await pages('conversations.history', history, async rows => {
+   for (const m of rows.toReversed()) {
+     if (Number(m.ts) >= rootFloor) await record(channel,m,!last);
+     if (!m.reply_count || Number(m.latest_reply || now) < replyFloor) continue;
+     await pages('conversations.replies', {channel, ts:m.ts, oldest:String(replyFloor), latest:String(now)}, async replies => {
+       for (const reply of replies) {
+         if (reply.ts === m.ts || Number(reply.ts) <= replyFloor || Number(reply.ts) >= now) continue;
+         const historical = !last || (!archive && Number(reply.ts) < Number(last));
+         await record(channel,reply,historical);
+       }
+     });
+   }
+ });
+ // Commit only after both history and all selected threads have been drained.
+ if (scanArchive) {
+   db.prepare('INSERT OR REPLACE INTO cursor VALUES(?,?),(?,?)').run(channel,String(now),archiveKey,String(now));
+   nextArchiveAt = Date.now()/1000 + archiveInterval;
+ } else db.prepare('INSERT OR REPLACE INTO cursor VALUES(?,?)').run(channel,String(now));
  state='ready';detail='';
  }catch(e){state='error';detail=String(e.message).slice(0,120)}
- setTimeout(poll,Math.max(15000,backoff-Date.now()));
+ setTimeout(poll,15000);
 }
 const auth='Bearer '+cfg.pairToken,hash=x=>crypto.createHash('sha256').update(x).digest();
 const server=https.createServer({cert,key:load('server.key')},async(req,res)=>{
